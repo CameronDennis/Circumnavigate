@@ -31,6 +31,9 @@ public class CircumnavigateClient implements ClientModInitializer {
 
 		copyShader();
 
+		//Experimental Debug group: particle line along the seam.
+		com.fexl.circumnavigate.client.debug.SeamMarkers.register();
+
 		/**
 		ClientPlayNetworking.registerGlobalReceiver(ChunkLoadingLevelsPayload.TYPE, (((payload, context) -> {
 			HashMap<ChunkPos, Integer> newLevels = payload.getLevels();
