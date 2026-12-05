@@ -7,6 +7,16 @@
 package com.fexl.circumnavigate.mixin.packet;
 
 import com.fexl.circumnavigate.core.DimensionTransformer;
+import com.fexl.circumnavigate.mixin.chunk.ChunkMapInvoker;
+import com.fexl.circumnavigate.processing.PacketTransformer;
+import com.fexl.circumnavigate.storage.TransformerRequests;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ChunkTrackingView;
+import net.minecraft.world.entity.RelativeMovement;
+import net.minecraft.world.level.ChunkPos;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import java.util.Set;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
@@ -26,6 +36,47 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class ServerGamePacketListenerImplMixin {
 	@Shadow
 	public ServerPlayer player;
+
+	@Unique
+	private boolean resendChunksAfterTeleport = false;
+
+	/**
+	 * A teleport moves the client to the copy of its destination nearest its old position (see PacketTransformer).
+	 * The server keeps the chunks both views share, and the client keeps them where it already has them. If the client
+	 * moves far enough in a small world, some of those kept chunks would now be expected in a different copy, so the
+	 * client would drop them while the server thinks they are still loaded. In that case, forget every chunk now (while
+	 * packets still unwrap relative to the old position) and send the whole new view after the teleport.
+	 */
+	@Inject(method = "teleport(DDDFFLjava/util/Set;)V", at = @At("HEAD"))
+	private void forgetChunksBeforeLongTeleport(double x, double y, double z, float yRot, float xRot, Set<RelativeMovement> relatives, CallbackInfo ci) {
+		if(!(player.getChunkTrackingView() instanceof ChunkTrackingView.Positioned view)) return;
+
+		DimensionTransformer transformer = player.serverLevel().getTransformer();
+		ChunkPos oldClientChunk = player.getClientChunk();
+		int newClientChunkX = SectionPos.blockToSectionCoord(PacketTransformer.nearestClientX(player, x));
+		int newClientChunkZ = SectionPos.blockToSectionCoord(PacketTransformer.nearestClientZ(player, z));
+
+		//A kept chunk is at most (view distance + 1) chunks from both centres, so its copy can only change if the
+		//centre moves by at least the world width less twice that.
+		int reach = view.viewDistance() + 1;
+		boolean copyChanges = Math.abs(newClientChunkX - oldClientChunk.x) >= transformer.Chunk.X.domainLength - 2 * reach
+			|| Math.abs(newClientChunkZ - oldClientChunk.z) >= transformer.Chunk.Z.domainLength - 2 * reach;
+		if(!copyChanges) return;
+
+		TransformerRequests.chunkMapTransformer = transformer;
+		view.forEach(pos -> player.connection.chunkSender.dropChunk(player, pos));
+		player.setChunkTrackingView(ChunkTrackingView.EMPTY);
+		resendChunksAfterTeleport = true;
+	}
+
+	@Inject(method = "teleport(DDDFFLjava/util/Set;)V", at = @At("TAIL"))
+	private void resendChunksAfterLongTeleport(double x, double y, double z, float yRot, float xRot, Set<RelativeMovement> relatives, CallbackInfo ci) {
+		if(!resendChunksAfterTeleport) return;
+		resendChunksAfterTeleport = false;
+
+		//Normally only called when the player changes chunk section, which a whole-world-width teleport does not do.
+		((ChunkMapInvoker) player.serverLevel().getChunkSource().chunkMap).circumnavigate$updateChunkTracking(player);
+	}
 
 	@WrapOperation(method = "handleUseItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/Vec3;subtract(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;", ordinal = 0), require = 1)
 	private Vec3 unwrapVec(Vec3 instance, Vec3 vec, Operation<Vec3> original) {
