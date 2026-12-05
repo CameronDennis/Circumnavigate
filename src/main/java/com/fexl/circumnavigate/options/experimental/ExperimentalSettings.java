@@ -139,7 +139,7 @@ public record ExperimentalSettings(Noise noise, Stitching stitching, Debug debug
 		/** No structure may start within {@code seamExclusion} chunks of the seam. */
 		AVOID_SEAM("Keep away from seam"),
 		/** Structures may cross the seam; pieces are placed on both sides. */
-		WRAPPED("Wrapped");
+		WRAPPED("Wrapped (not yet built)");
 
 		private final String label;
 		StructureMode(String label) { this.label = label; }
@@ -147,9 +147,9 @@ public record ExperimentalSettings(Noise noise, Stitching stitching, Debug debug
 	}
 
 	public enum GridFit implements SettingsEnum {
-		IGNORE("Ignore"),
-		SNAP_SPACING("Snap spacing"),
-		CHECK_WRAPPED("Check wrapped cells");
+		IGNORE("Ignore (not yet built)"),
+		SNAP_SPACING("Snap spacing (not yet built)"),
+		CHECK_WRAPPED("Check wrapped cells (not yet built)");
 
 		private final String label;
 		GridFit(String label) { this.label = label; }
