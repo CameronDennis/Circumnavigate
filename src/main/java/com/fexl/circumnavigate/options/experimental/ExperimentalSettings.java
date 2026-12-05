@@ -67,7 +67,7 @@ public record ExperimentalSettings(Noise noise, Stitching stitching, Debug debug
 	 * @param neighbors        wrap neighbouring chunk access during generation (trees, ores, other features)
 	 * @param carvers          wrap cave and canyon carvers that start in chunks across the seam
 	 * @param biomeFuzz        wrap the coordinate hash used to jitter biome borders
-	 * @param aquifers         wrap the coordinate hashes used by aquifers and ore veins
+	 * @param aquifers         wrap the coordinate hash used to place aquifer centres (ore veins are per-block random and need no stitching)
 	 * @param structures       how structures near the seam are handled
 	 * @param seamExclusion    chunks from the seam within which structures may not start (AVOID_SEAM)
 	 * @param gridFit          how structure placement grids are fitted to the world width
@@ -139,7 +139,7 @@ public record ExperimentalSettings(Noise noise, Stitching stitching, Debug debug
 		/** No structure may start within {@code seamExclusion} chunks of the seam. */
 		AVOID_SEAM("Keep away from seam"),
 		/** Structures may cross the seam; pieces are placed on both sides. */
-		WRAPPED("Wrapped");
+		WRAPPED("Wrapped (not yet built)");
 
 		private final String label;
 		StructureMode(String label) { this.label = label; }
@@ -147,9 +147,9 @@ public record ExperimentalSettings(Noise noise, Stitching stitching, Debug debug
 	}
 
 	public enum GridFit implements SettingsEnum {
-		IGNORE("Ignore"),
-		SNAP_SPACING("Snap spacing"),
-		CHECK_WRAPPED("Check wrapped cells");
+		IGNORE("Ignore (not yet built)"),
+		SNAP_SPACING("Snap spacing (not yet built)"),
+		CHECK_WRAPPED("Check wrapped cells (not yet built)");
 
 		private final String label;
 		GridFit(String label) { this.label = label; }
