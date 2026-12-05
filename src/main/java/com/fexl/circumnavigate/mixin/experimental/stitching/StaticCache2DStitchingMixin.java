@@ -21,11 +21,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * cache behaves exactly as vanilla.
  */
 @Mixin(StaticCache2D.class)
-public abstract class StaticCache2DStitchingMixin<T> implements StitchingCache {
+public abstract class StaticCache2DStitchingMixin<T> implements StitchingCache<T> {
 	@Shadow @Final private int minX;
 	@Shadow @Final private int minZ;
 	@Shadow @Final private int sizeX;
 	@Shadow @Final private int sizeZ;
+	@Shadow @Final private Object[] cache;
 
 	@Shadow public abstract boolean contains(int x, int z);
 	@Shadow public abstract T get(int x, int z);
@@ -35,6 +36,17 @@ public abstract class StaticCache2DStitchingMixin<T> implements StitchingCache {
 	@Override
 	public void circumnavigate$setTransformer(DimensionTransformer transformer) {
 		this.circumnavigate$transformer = transformer;
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public void circumnavigate$replace(Replacer<T> replacer) {
+		for(int x = this.minX; x < this.minX + this.sizeX; x++) {
+			for(int z = this.minZ; z < this.minZ + this.sizeZ; z++) {
+				int index = (x - this.minX) * this.sizeZ + (z - this.minZ);
+				this.cache[index] = replacer.replace(x, z, (T) this.cache[index]);
+			}
+		}
 	}
 
 	@Inject(method = "get", at = @At("HEAD"), cancellable = true)
