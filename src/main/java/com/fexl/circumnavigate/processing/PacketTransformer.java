@@ -115,6 +115,23 @@ public class PacketTransformer {
 		return playerTransformer(player).Coord.X.unwrap(player.getClientX(), packetX);
 	}
 
+	/**
+	 * The copy of a server X position (in any copy, wrapped or not) nearest to where the client currently is.
+	 * Unlike getClientX, this also accepts positions more than one world width outside the bounds.
+	 */
+	public static double nearestClientX(ServerPlayer player, double serverX) {
+		DimensionTransformer transformer = playerTransformer(player);
+		return transformer.Coord.X.unwrap(player.getClientX(), transformer.Coord.X.wrap(serverX));
+	}
+
+	/**
+	 * The copy of a server Z position (in any copy, wrapped or not) nearest to where the client currently is.
+	 */
+	public static double nearestClientZ(ServerPlayer player, double serverZ) {
+		DimensionTransformer transformer = playerTransformer(player);
+		return transformer.Coord.Z.unwrap(player.getClientZ(), transformer.Coord.Z.wrap(serverZ));
+	}
+
 	private static double getServerX(ServerPlayer player, double packetX) {
 		return playerTransformer(player).Coord.X.wrap(packetX);
 	}
@@ -610,24 +627,34 @@ public class PacketTransformer {
 
 	private static ClientboundPlayerPositionPacket transformPacket(ClientboundPlayerPositionPacket packet, ServerPlayer player) {
 		/*
-		 * Record where the client is being sent so that packets following the teleport (chunk cache center, chunks)
-		 * unwrap relative to the same world copy as the teleport, instead of the pre-teleport position. Otherwise a teleport
-		 * roughly half a world away can choose one copy for the player and another for the chunks.
+		 * Send the client to the copy of the destination nearest to where it is now, and record that position so that
+		 * packets following the teleport (chunk cache center, chunks) unwrap relative to the same copy.
+		 *
+		 * The server tracks chunks by their real (wrapped) position, so after a teleport it only sends and forgets the
+		 * chunks that differ between the old and new view, assuming the client keeps the rest where it already has them.
+		 * That only holds if the client stays in the copy nearest its old position. A relative teleport (/tp ~500 ~ ~500)
+		 * used to move the client by the raw distance, which in a world 512 blocks wide is almost a whole copy away:
+		 * the server saw a 12-block move and resent nothing, while the client re-centred its chunk cache 32 chunks away
+		 * and dropped every chunk it had, leaving it in a void until it relogged.
 		 */
-		if(packet.getRelativeArguments().contains(RelativeMovement.X)) player.setClientX(player.getClientX() + packet.getX());
-		else player.setClientX(getClientX(player, packet.getX()));
+		boolean relativeX = packet.getRelativeArguments().contains(RelativeMovement.X);
+		boolean relativeZ = packet.getRelativeArguments().contains(RelativeMovement.Z);
 
-		if(packet.getRelativeArguments().contains(RelativeMovement.Z)) player.setClientZ(player.getClientZ() + packet.getZ());
-		else player.setClientZ(getClientZ(player, packet.getZ()));
+		double oldClientX = player.getClientX();
+		double oldClientZ = player.getClientZ();
+		double newClientX = nearestClientX(player, relativeX ? oldClientX + packet.getX() : packet.getX());
+		double newClientZ = nearestClientZ(player, relativeZ ? oldClientZ + packet.getZ() : packet.getZ());
+
+		player.setClientX(newClientX);
+		player.setClientZ(newClientZ);
 
 		return newBuffer(ClientboundPlayerPositionPacket.STREAM_CODEC, buffer -> {
-			if(packet.getRelativeArguments().contains(RelativeMovement.X)) buffer.writeDouble(packet.getX());
-			else buffer.writeDouble(getClientX(player, packet.getX()));
+			//A relative teleport stays relative (keeping the client's velocity), by the distance to the nearest copy.
+			buffer.writeDouble(relativeX ? newClientX - oldClientX : newClientX);
 
 			buffer.writeDouble(packet.getY());
 
-			if(packet.getRelativeArguments().contains(RelativeMovement.Z)) buffer.writeDouble(packet.getZ());
-			else buffer.writeDouble(getClientZ(player, packet.getZ()));
+			buffer.writeDouble(relativeZ ? newClientZ - oldClientZ : newClientZ);
 
 			buffer.writeFloat(packet.getYRot());
 			buffer.writeFloat(packet.getXRot());
