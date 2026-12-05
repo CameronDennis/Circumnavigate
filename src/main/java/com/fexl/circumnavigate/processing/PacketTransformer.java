@@ -208,9 +208,20 @@ public class PacketTransformer {
 		});
 	}
 
-	private static ServerboundMovePlayerPacket.Pos transformPacket(ServerboundMovePlayerPacket.Pos packet, ServerPlayer player) {
+	/**
+	 * Records the client's reported position, unless the server is still waiting for the client to accept a teleport.
+	 * Vanilla ignores movement until the teleport is accepted; a client that has just joined or respawned reports a
+	 * placeholder position (world origin) before it has processed the teleport, which would otherwise desync chunk unwrapping.
+	 */
+	private static void updateClientPosition(ServerboundMovePlayerPacket packet, ServerPlayer player) {
+		if(player.connection.awaitingPositionFromClient != null) return;
+
 		player.setClientX(packet.getX(0));
 		player.setClientZ(packet.getZ(0));
+	}
+
+	private static ServerboundMovePlayerPacket.Pos transformPacket(ServerboundMovePlayerPacket.Pos packet, ServerPlayer player) {
+		updateClientPosition(packet, player);
 
 		return newBuffer(ServerboundMovePlayerPacket.Pos.STREAM_CODEC, buffer -> {
 			buffer.writeDouble(getServerX(player, packet.getX(0)));
@@ -221,8 +232,7 @@ public class PacketTransformer {
 	}
 
 	private static ServerboundMovePlayerPacket.PosRot transformPacket(ServerboundMovePlayerPacket.PosRot packet, ServerPlayer player) {
-		player.setClientX(packet.getX(0));
-		player.setClientZ(packet.getZ(0));
+		updateClientPosition(packet, player);
 
 		return newBuffer(ServerboundMovePlayerPacket.PosRot.STREAM_CODEC, buffer -> {
 			buffer.writeDouble(getServerX(player, packet.getX(0)));
@@ -599,6 +609,17 @@ public class PacketTransformer {
 
 
 	private static ClientboundPlayerPositionPacket transformPacket(ClientboundPlayerPositionPacket packet, ServerPlayer player) {
+		/*
+		 * Record where the client is being sent so that packets following the teleport (chunk cache center, chunks)
+		 * unwrap relative to the same world copy as the teleport, instead of the pre-teleport position. Otherwise a teleport
+		 * roughly half a world away can choose one copy for the player and another for the chunks.
+		 */
+		if(packet.getRelativeArguments().contains(RelativeMovement.X)) player.setClientX(player.getClientX() + packet.getX());
+		else player.setClientX(getClientX(player, packet.getX()));
+
+		if(packet.getRelativeArguments().contains(RelativeMovement.Z)) player.setClientZ(player.getClientZ() + packet.getZ());
+		else player.setClientZ(getClientZ(player, packet.getZ()));
+
 		return newBuffer(ClientboundPlayerPositionPacket.STREAM_CODEC, buffer -> {
 			if(packet.getRelativeArguments().contains(RelativeMovement.X)) buffer.writeDouble(packet.getX());
 			else buffer.writeDouble(getClientX(player, packet.getX()));

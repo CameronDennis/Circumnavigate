@@ -53,6 +53,9 @@ public abstract class ConnectionMixin {
 
     @Unique
     private static ServerPlayer getPlayerByConnection(Connection connection) {
+        //A client that has not started an integrated server (e.g. joining a LAN/World Host game) has no server to look players up in.
+        if(TransformerRequests.server == null) return null;
+
         for(ServerPlayer player : TransformerRequests.server.getPlayerList().getPlayers()) {
             if(player.connection.connection.equals(connection) ) {
                 return player;
