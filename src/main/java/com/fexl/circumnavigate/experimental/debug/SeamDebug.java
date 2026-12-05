@@ -20,6 +20,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -136,6 +137,7 @@ public final class SeamDebug {
 		boolean alongZ = toX <= toZ;
 		int matched = 0, differentTop = 0, maxDiff = 0, sumDiff = 0;
 		BlockPos worst = null;
+		int[] seamSky = new int[3], innerSky = new int[3];
 		for(int offset = -COMPARE_HALF_LENGTH; offset <= COMPARE_HALF_LENGTH; offset++) {
 			BlockPos a, b;
 			if(alongZ) {
@@ -163,6 +165,13 @@ public final class SeamDebug {
 				maxDiff = diff;
 				worst = a.atY(heightA);
 			}
+
+			//Sky light in air pockets well below the surface, at the seam and 8 blocks in from it on both sides.
+			int in = 8;
+			addSkyLight(level, a, heightA, seamSky);
+			addSkyLight(level, b, heightB, seamSky);
+			addSkyLight(level, alongZ ? a.offset(-in, 0, 0) : a.offset(0, 0, -in), -1, innerSky);
+			addSkyLight(level, alongZ ? b.offset(in, 0, 0) : b.offset(0, 0, in), -1, innerSky);
 		}
 
 		String seam = alongZ ? "X seam (x " + (xHigh - 1) + " | " + xLow + ")" : "Z seam (z " + (zHigh - 1) + " | " + zLow + ")";
@@ -172,7 +181,27 @@ public final class SeamDebug {
 		}
 		say(source, String.format(Locale.ROOT, "Terrain across the %s, %d columns: surface height difference mean %.1f, max %d (at %d %d %d); top block differs in %d",
 			seam, matched, sumDiff / (double) matched, maxDiff, worst.getX(), worst.getY(), worst.getZ(), differentTop));
+		say(source, "Underground sky light (air at least 8 below the surface): " + skyLine("at the seam", seamSky) + "; " + skyLine("8 blocks in", innerSky));
 		return 1;
+	}
+
+	/** Adds the sky light of the air blocks in a column, from the bottom to 8 blocks below the surface, to {count, sum, at 10 or more}. */
+	private static void addSkyLight(ServerLevel level, BlockPos column, int surface, int[] acc) {
+		if(surface < 0) surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ());
+		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(column.getX(), 0, column.getZ());
+		for(int y = level.getMinBuildHeight(); y < surface - 8; y++) {
+			pos.setY(y);
+			if(!level.getBlockState(pos).isAir()) continue;
+			int light = level.getBrightness(LightLayer.SKY, pos);
+			acc[0]++;
+			acc[1] += light;
+			if(light >= 10) acc[2]++;
+		}
+	}
+
+	private static String skyLine(String label, int[] acc) {
+		if(acc[0] == 0) return label + " no air blocks";
+		return String.format(Locale.ROOT, "%s %d air blocks, mean %.1f, %d at 10+", label, acc[0], acc[1] / (double) acc[0], acc[2]);
 	}
 
 	private static boolean loaded(ServerLevel level, BlockPos pos) {
