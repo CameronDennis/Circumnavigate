@@ -4,6 +4,13 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ServerToClientListener",
+    "experimental.stitching.BiomeManagerStitchingMixin",
+    "experimental.stitching.ChunkGeneratorStitchingMixin",
+    "experimental.stitching.ChunkMapStitchingMixin",
+    "experimental.stitching.NoiseBasedAquiferStitchingMixin",
+    "experimental.stitching.NoiseBasedChunkGeneratorStitchingMixin",
+    "experimental.stitching.WorldGenRegionStitchingMixin",
+    "experimental.stitching.WorldGenTickAccessStitchingMixin",
     "block.ExplosionMixin",
     "block.NeighborUpdatorMixin",
     "block.VibrationSystemMixin",

@@ -5,6 +5,7 @@
 package com.fexl.circumnavigate.client.gui.screens;
 
 import com.fexl.circumnavigate.client.gui.components.ValueSlider;
+import com.fexl.circumnavigate.options.experimental.ExperimentalPresets;
 import com.fexl.circumnavigate.options.experimental.ExperimentalSettings;
 import com.fexl.circumnavigate.options.experimental.ExperimentalSettings.*;
 import com.fexl.circumnavigate.options.experimental.SettingsEnum;
@@ -44,14 +45,14 @@ public class ExperimentalWorldGenScreen extends Screen {
 	private HeaderAndFooterLayout layout;
 	private final TabManager tabManager = new TabManager(widget -> this.addRenderableWidget(widget), widget -> this.removeWidget(widget));
 	private TabNavigationBar tabNavigationBar;
-	private CycleButton<Preset> presetButton;
+	private CycleButton<ExperimentalPresets> presetButton;
 	private int selectedTab = 0;
 
 	//Editable state, turned into an ExperimentalSettings when Done is pressed.
 	private ExperimentalSettings.Noise noise;
 	private ExperimentalSettings.Stitching stitching;
 	private ExperimentalSettings.Debug debug;
-	private Preset preset = Preset.CUSTOM;
+	private ExperimentalPresets preset = ExperimentalPresets.CUSTOM;
 
 	public ExperimentalWorldGenScreen(Screen parent, ExperimentalSettings current, Consumer<ExperimentalSettings> onDone) {
 		super(Component.literal("Experimental World Gen"));
@@ -60,7 +61,7 @@ public class ExperimentalWorldGenScreen extends Screen {
 		this.noise = current.noise();
 		this.stitching = current.stitching();
 		this.debug = current.debug();
-		this.preset = Preset.match(current);
+		this.preset = ExperimentalPresets.match(current);
 	}
 
 	private ExperimentalSettings settings() {
@@ -77,8 +78,8 @@ public class ExperimentalWorldGenScreen extends Screen {
 		this.addRenderableWidget(this.tabNavigationBar);
 
 		LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(8));
-		this.presetButton = footer.addChild(CycleButton.<Preset>builder(p -> Component.literal(p.label))
-			.withValues(Preset.values())
+		this.presetButton = footer.addChild(CycleButton.<ExperimentalPresets>builder(p -> Component.literal(p.label))
+			.withValues(ExperimentalPresets.values())
 			.withInitialValue(this.preset)
 			.withTooltip(p -> Tooltip.create(Component.literal(p.description)))
 			.create(0, 0, WIDGET_WIDTH, WIDGET_HEIGHT, Component.literal("Preset"), (button, value) -> applyPreset(value)));
@@ -109,9 +110,9 @@ public class ExperimentalWorldGenScreen extends Screen {
 		this.minecraft.setScreen(this.parent);
 	}
 
-	private void applyPreset(Preset preset) {
+	private void applyPreset(ExperimentalPresets preset) {
 		this.preset = preset;
-		if(preset == Preset.CUSTOM) return;
+		if(preset == ExperimentalPresets.CUSTOM) return;
 		ExperimentalSettings settings = preset.settings;
 		this.noise = settings.noise();
 		this.stitching = settings.stitching();
@@ -122,8 +123,8 @@ public class ExperimentalWorldGenScreen extends Screen {
 
 	/** Any manual edit turns the preset selector to "Custom". */
 	private void edited() {
-		this.preset = Preset.CUSTOM;
-		if(this.presetButton != null) this.presetButton.setValue(Preset.CUSTOM);
+		this.preset = ExperimentalPresets.CUSTOM;
+		if(this.presetButton != null) this.presetButton.setValue(ExperimentalPresets.CUSTOM);
 	}
 
 	private void rememberTab() {
@@ -241,8 +242,8 @@ public class ExperimentalWorldGenScreen extends Screen {
 			option(toggle("Biome Edges", s.biomeFuzz(),
 				"Biome border jitter uses wrapped coordinates, so borders line up at the seam.",
 				v -> { stitching = new ExperimentalSettings.Stitching(stitching.enabled(), stitching.neighbors(), stitching.carvers(), v, stitching.aquifers(), stitching.structures(), stitching.seamExclusion(), stitching.gridFit()); edited(); }));
-			option(toggle("Aquifers & Veins", s.aquifers(),
-				"Aquifer water levels and ore veins use wrapped coordinates.",
+			option(toggle("Aquifers", s.aquifers(),
+				"Aquifer centres and water levels use wrapped coordinates, so underground water lines up at the seam.",
 				v -> { stitching = new ExperimentalSettings.Stitching(stitching.enabled(), stitching.neighbors(), stitching.carvers(), stitching.biomeFuzz(), v, stitching.structures(), stitching.seamExclusion(), stitching.gridFit()); edited(); }));
 			option(choice("Structures", StructureMode.values(), s.structures(),
 				"Unchanged: 0.7 behaviour. Keep away from seam: no structure starts near the seam. Wrapped: structures may cross it.",
@@ -274,46 +275,6 @@ public class ExperimentalWorldGenScreen extends Screen {
 				"Log wrapped neighbour lookups and structures placed across the seam.",
 				v -> { debug = new ExperimentalSettings.Debug(debug.enabled(), debug.seamMarkers(), debug.f3Info(), v); edited(); }));
 			setOptionsActive(d.enabled());
-		}
-	}
-
-	/**
-	 * Starting points for testing. Editing any option switches the selector to "Custom".
-	 */
-	private enum Preset {
-		CUSTOM("Custom", "Your own combination.", null),
-		OFF("All off (0.7)", "Every experimental feature off: generation is exactly 0.7's.", ExperimentalSettings.DEFAULT),
-		SAFE("Safe", "Periodic noise and seam stitching, with structures kept away from the seam.",
-			new ExperimentalSettings(
-				ExperimentalSettings.Noise.DEFAULT.withEnabled(true),
-				ExperimentalSettings.Stitching.DEFAULT.withEnabled(true),
-				ExperimentalSettings.Debug.DEFAULT)),
-		SEAMLESS("Seamless", "Periodic noise and full seam stitching, including structures that cross the seam.",
-			new ExperimentalSettings(
-				ExperimentalSettings.Noise.DEFAULT.withEnabled(true),
-				new ExperimentalSettings.Stitching(true, true, true, true, true, StructureMode.WRAPPED, 0, GridFit.CHECK_WRAPPED),
-				ExperimentalSettings.Debug.DEFAULT)),
-		TESTING("Testing", "Seamless, plus all debug tools.",
-			new ExperimentalSettings(
-				ExperimentalSettings.Noise.DEFAULT.withEnabled(true),
-				new ExperimentalSettings.Stitching(true, true, true, true, true, StructureMode.WRAPPED, 0, GridFit.CHECK_WRAPPED),
-				new ExperimentalSettings.Debug(true, true, true, true)));
-
-		final String label;
-		final String description;
-		final ExperimentalSettings settings;
-
-		Preset(String label, String description, ExperimentalSettings settings) {
-			this.label = label;
-			this.description = description;
-			this.settings = settings;
-		}
-
-		static Preset match(ExperimentalSettings settings) {
-			for(Preset preset : values()) {
-				if(preset.settings != null && preset.settings.equals(settings)) return preset;
-			}
-			return CUSTOM;
 		}
 	}
 }

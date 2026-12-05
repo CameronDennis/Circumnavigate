@@ -5,6 +5,7 @@ package com.fexl.circumnavigate.mixin.worldInit;
 import com.fexl.circumnavigate.core.DimensionTransformer;
 import com.fexl.circumnavigate.accessors.WorldWrappingSettingsAccessor;
 import com.fexl.circumnavigate.options.WorldWrappingSettings;
+import com.fexl.circumnavigate.options.experimental.DevWorldSettings;
 import com.fexl.circumnavigate.storage.TransformerRequests;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -38,6 +39,12 @@ public class ServerLevelMixin {
 		WorldWrappingSettings settings = null;
 		if(serverLevelData instanceof PrimaryLevelData primaryLevelData) {
 			settings = ((WorldWrappingSettingsAccessor) (Object) primaryLevelData).getWorldWrappingSettings();
+
+			//Development/testing only: wrapping settings from system properties when the world has none.
+			if(settings == null) {
+				settings = DevWorldSettings.fromSystemProperties();
+				if(settings != null) ((WorldWrappingSettingsAccessor) (Object) primaryLevelData).setWorldWrappingSettings(settings);
+			}
 		}
 		else if(serverLevelData instanceof DerivedLevelData derivedLevelData) {
 			settings = ((WorldWrappingSettingsAccessor) (Object) derivedLevelData.wrapped).getWorldWrappingSettings();
