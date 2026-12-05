@@ -5,6 +5,8 @@
 package com.fexl.circumnavigate.mixin.experimental.stitching;
 
 import com.fexl.circumnavigate.core.DimensionTransformer;
+import com.fexl.circumnavigate.experimental.debug.SeamDebug;
+import com.fexl.circumnavigate.experimental.debug.SeamDebug;
 import com.fexl.circumnavigate.experimental.stitching.SeamStitching;
 import com.fexl.circumnavigate.options.experimental.ExperimentalSettings;
 import com.fexl.circumnavigate.options.experimental.Experiments;
@@ -32,6 +34,7 @@ public class ChunkGeneratorStitchingMixin {
 
 		if(SeamStitching.chunksToSeam(transformer, chunkPos.x, chunkPos.z) < stitching.seamExclusion()) {
 			SeamStitching.countStructureSkipped();
+			if(SeamDebug.seamLog(transformer)) SeamDebug.LOGGER.info("[Seam] Kept a structure start off the seam at chunk {}", chunkPos);
 			cir.setReturnValue(false);
 		}
 	}

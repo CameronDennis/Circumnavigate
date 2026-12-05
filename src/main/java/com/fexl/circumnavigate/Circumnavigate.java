@@ -3,6 +3,7 @@
 package com.fexl.circumnavigate;
 
 import com.fexl.circumnavigate.network.packet.DimensionWrappingPayload;
+import com.fexl.circumnavigate.experimental.debug.SeamDebug;
 import com.fexl.circumnavigate.experimental.stitching.SeamStitching;
 import com.fexl.circumnavigate.options.experimental.Experiments;
 import net.fabricmc.api.ModInitializer;
@@ -23,6 +24,9 @@ public class Circumnavigate implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		PayloadTypeRegistry.configurationS2C().register(DimensionWrappingPayload.TYPE, DimensionWrappingPayload.STREAM_CODEC);
+
+		//Experimental Debug group: /circumnavigate seamcheck and the seam log.
+		SeamDebug.register();
 
 		//Experimental: report seam stitching activity once the spawn area has generated.
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {

@@ -3,6 +3,10 @@
 package com.fexl.circumnavigate.mixin.client.debug;
 
 import com.fexl.circumnavigate.core.DimensionTransformer;
+import com.fexl.circumnavigate.experimental.debug.SeamDebug;
+import com.fexl.circumnavigate.experimental.stitching.SeamStitching;
+import com.fexl.circumnavigate.options.experimental.ExperimentalSettings;
+import com.fexl.circumnavigate.options.experimental.Experiments;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
@@ -41,7 +45,16 @@ public class DebugScreenOverlayMixin {
 			list.add(addPos++, String.format(Locale.ROOT, "Actual Chunk: %d %d %d", transformer.Chunk.X.wrap(chunkPos.x), SectionPos.blockToSectionCoord((int)blockPos.getY()), transformer.Chunk.Z.wrap(chunkPos.z)));
 		}
 		//Shows the wrapping info
-		list.add(addPos, String.format(Locale.ROOT, transformer.toString()));
+		list.add(addPos++, String.format(Locale.ROOT, transformer.toString()));
+
+		//Experimental Debug group, "F3 Info": distance to the nearest seam on each wrapping axis.
+		ExperimentalSettings.Debug debug = Experiments.debug(transformer);
+		if(debug != null && debug.f3Info()) {
+			double x = minecraft.player.getX(), z = minecraft.player.getZ();
+			String seamX = SeamStitching.wrapsX(transformer) ? String.format(Locale.ROOT, "%.1f", Math.abs(x - SeamDebug.nearestSeamX(transformer.wrappingSettings, x))) : "-";
+			String seamZ = SeamStitching.wrapsZ(transformer) ? String.format(Locale.ROOT, "%.1f", Math.abs(z - SeamDebug.nearestSeamZ(transformer.wrappingSettings, z))) : "-";
+			list.add(addPos++, "Seam distance: X " + seamX + ", Z " + seamZ + " (Debug group on)");
+		}
 
 	}
 }
