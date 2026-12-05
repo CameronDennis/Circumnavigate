@@ -3,7 +3,11 @@
 package com.fexl.circumnavigate;
 
 import com.fexl.circumnavigate.network.packet.DimensionWrappingPayload;
+import com.fexl.circumnavigate.experimental.stitching.SeamStitching;
+import com.fexl.circumnavigate.options.experimental.Experiments;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.server.level.ServerLevel;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import org.apache.commons.lang3.StringUtils;
@@ -19,6 +23,15 @@ public class Circumnavigate implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		PayloadTypeRegistry.configurationS2C().register(DimensionWrappingPayload.TYPE, DimensionWrappingPayload.STREAM_CODEC);
+
+		//Experimental: report seam stitching activity once the spawn area has generated.
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			for(ServerLevel level : server.getAllLevels()) {
+				if(Experiments.stitching(level.getTransformer()) != null) {
+					LOGGER.info("Seam stitching active in {}: {}", level.dimension().location(), SeamStitching.summary());
+				}
+			}
+		});
 
 		/**
 		PayloadTypeRegistry.playS2C().register(ChunkLoadingLevelsPayload.TYPE, ChunkLoadingLevelsPayload.STREAM_CODEC);

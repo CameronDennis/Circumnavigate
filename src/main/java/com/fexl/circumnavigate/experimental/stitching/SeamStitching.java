@@ -31,6 +31,11 @@ public final class SeamStitching {
 	public static void countCarverSeed() { CARVER_SEEDS.incrementAndGet(); }
 	public static void countStructureSkipped() { STRUCTURES_SKIPPED.incrementAndGet(); }
 
+	/** Totals since start-up, across all levels. */
+	public static String summary() {
+		return NEIGHBOR_SWAPS.get() + " neighbour swaps, " + WRAPPED_WRITES.get() + " wrapped writes, " + CARVER_SEEDS.get() + " carver seeds, " + STRUCTURES_SKIPPED.get() + " structures kept off the seam";
+	}
+
 	public static boolean neighbors(@Nullable DimensionTransformer transformer) {
 		ExperimentalSettings.Stitching s = Experiments.stitching(transformer);
 		return s != null && s.neighbors();

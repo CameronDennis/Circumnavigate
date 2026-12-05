@@ -80,7 +80,7 @@ jobs:
             for f in server.log server-wrapped-off.log server-wrapped-testing-no-neighbors.log server-wrapped-testing.log; do
               if [ -f "$f" ]; then
                 echo; echo "<details><summary>$f</summary>"; echo; echo '```'
-                grep -nE "Mixin|mixin|ERROR|Exception|Caused by|at (knot//)?(com\.fexl|net\.minecraft)|Done \(|far chunk|CN-" "$f" | grep -v "Loaded configuration\|FabricLoader\|mixinextras" | head -n 40 || true
+                grep -nE "Mixin|mixin|ERROR|Exception|Caused by|at (knot//)?(com\.fexl|net\.minecraft)|Done \(|far chunk|CN-|Seam stitching" "$f" | grep -v "Loaded configuration\|FabricLoader\|mixinextras" | head -n 40 || true
                 echo '---'; tail -n 12 "$f" || true
                 echo '```'; echo '</details>'
               fi
