@@ -10,7 +10,7 @@ echo "eula=true" > run/eula.txt
 printf 'online-mode=false\nlevel-seed=circumnavigate\n' > run/server.properties
 
 JAVA_TOOL_OPTIONS="${*:-}" ./gradlew runServer --args=nogui > "$log" 2>&1 &
-errors='Mixin apply failed|InvalidInjectionException|InvalidMixinException|InjectionError|Exception in server tick loop|Encountered an unexpected exception|Exception generating new chunk|Requested chunk unavailable|BUILD FAILED'
+errors='Caught exception in thread|NoSuchMethodError|AbstractMethodError|Mixin apply failed|InvalidInjectionException|InvalidMixinException|InjectionError|Exception in server tick loop|Encountered an unexpected exception|Exception generating new chunk|Requested chunk unavailable|BUILD FAILED'
 status=hang
 for i in $(seq 1 $((timeout / 2))); do
   if grep -q 'Done (' "$log"; then status=ok; break; fi

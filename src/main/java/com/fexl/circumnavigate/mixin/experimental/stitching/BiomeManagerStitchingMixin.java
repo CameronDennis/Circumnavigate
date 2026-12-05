@@ -6,7 +6,9 @@ package com.fexl.circumnavigate.mixin.experimental.stitching;
 
 import com.fexl.circumnavigate.core.DimensionTransformer;
 import com.fexl.circumnavigate.experimental.stitching.SeamStitching;
-import net.minecraft.world.level.BlockGetter;
+import com.fexl.circumnavigate.injected.DimensionTransformerInjector;
+import com.fexl.circumnavigate.storage.TransformerRequests;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.biome.BiomeManager;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,8 +28,17 @@ public class BiomeManagerStitchingMixin {
 
 	@Unique
 	private DimensionTransformer circumnavigate$fuzzTransformer() {
-		if(!(this.noiseBiomeSource instanceof BlockGetter getter)) return null;
-		DimensionTransformer transformer = getter.getTransformer();
+		// Loom's injected interfaces only exist at compile time: at runtime only the classes our mixins target (Level,
+		// WorldGenRegion, ...) really implement DimensionTransformerInjector. Calling getTransformer() through
+		// BlockGetter on anything else (a ProtoChunk during world generation) throws NoSuchMethodError.
+		DimensionTransformer transformer = null;
+		if(this.noiseBiomeSource instanceof DimensionTransformerInjector injector) {
+			transformer = injector.getTransformer();
+		}
+		else if(this.noiseBiomeSource instanceof ChunkAccess && TransformerRequests.noiseLevel != null) {
+			transformer = TransformerRequests.noiseLevel.getTransformer();
+		}
+		if(transformer == null) return null;
 		return SeamStitching.biomeFuzz(transformer) ? transformer : null;
 	}
 
