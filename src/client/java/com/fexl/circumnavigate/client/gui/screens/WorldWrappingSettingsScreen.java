@@ -12,6 +12,7 @@ import com.fexl.circumnavigate.client.gui.components.MutableCycleButton;
 import com.fexl.circumnavigate.core.CoordinateConstants;
 import com.fexl.circumnavigate.accessors.WorldWrappingSettingsAccessor;
 import com.fexl.circumnavigate.options.DimensionWrappingSettings;
+import com.fexl.circumnavigate.options.experimental.ExperimentalSettings;
 import com.fexl.circumnavigate.options.WorldWrappingPresets;
 import com.fexl.circumnavigate.options.WorldWrappingSettings;
 import com.fexl.circumnavigate.options.WrappingOptions;
@@ -79,6 +80,9 @@ public class WorldWrappingSettingsScreen extends Screen {
 	protected EditBox shiftAmount;
 
 	protected Button screenSwitch;
+
+	//Experimental world generation settings, edited on their own screen and applied to every wrapped dimension.
+	protected ExperimentalSettings experimental = ExperimentalSettings.DEFAULT;
 
 	private GridLayout.RowHelper bottomButtons;
 	private GridLayout.RowHelper mainRow;
@@ -227,8 +231,8 @@ public class WorldWrappingSettingsScreen extends Screen {
 
 	protected WorldWrappingSettings getWrappingSettings() {
 		WorldWrappingPresets.WorldWrappingPreset settings = getSettings(false);
-		DimensionWrappingSettings overworld = settings.getOverworldSettings();
-		DimensionWrappingSettings nether = settings.getNetherSettings();
+		DimensionWrappingSettings overworld = settings.getOverworldSettings().withExperimental(this.experimental);
+		DimensionWrappingSettings nether = settings.getNetherSettings().withExperimental(this.experimental);
 
 		Map<ResourceKey<Level>, DimensionWrappingSettings> worldSettings = new HashMap<>();
 		worldSettings.put(Level.OVERWORLD, overworld);
@@ -374,9 +378,26 @@ public class WorldWrappingSettingsScreen extends Screen {
 
 
 		rightRow.addChild(screenSwitch, centered().alignVerticallyTop());
+		rightRow.addChild(getExperimentalButton(), centered().alignVerticallyTop());
 		rightRow.addChild(infoRow.getGrid(), centered());
 
 		return rightRow;
+	}
+
+	/**
+	 * Opens the experimental world generation settings. The label shows how many feature groups are on.
+	 */
+	private Button getExperimentalButton() {
+		int enabled = (experimental.noise().enabled() ? 1 : 0) + (experimental.stitching().enabled() ? 1 : 0) + (experimental.debug().enabled() ? 1 : 0);
+		Component label = Component.literal("Experimental World Gen..." + (enabled > 0 ? " (" + enabled + " on)" : ""));
+		return Button.builder(label, button -> this.minecraft.setScreen(new ExperimentalWorldGenScreen(this, this.experimental, settings -> {
+				this.experimental = settings;
+				int on = (settings.noise().enabled() ? 1 : 0) + (settings.stitching().enabled() ? 1 : 0) + (settings.debug().enabled() ? 1 : 0);
+				button.setMessage(Component.literal("Experimental World Gen..." + (on > 0 ? " (" + on + " on)" : "")));
+			})))
+			.tooltip(Tooltip.create(Component.literal("Opt-in noise, seam stitching and debug features for testing")))
+			.bounds(0, 0, 170, 20)
+			.build();
 	}
 
 	/**

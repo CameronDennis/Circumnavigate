@@ -28,8 +28,25 @@ jobs:
           set -o pipefail
           ./gradlew build --stacktrace 2>&1 | tee build.log
 
-      - name: Upload jar
+      # Start a dedicated server and let it generate the spawn area. Mixin target/injection errors only appear at runtime.
+      - name: Server smoke test
+        id: smoke
         if: success()
+        run: |
+          mkdir -p run
+          echo "eula=true" > run/eula.txt
+          printf 'online-mode=false\nlevel-seed=circumnavigate\n' > run/server.properties
+          ./gradlew runServer --args=nogui > server.log 2>&1 &
+          for i in $(seq 1 240); do
+            if grep -q 'Done (' server.log; then echo "Server started"; break; fi
+            if grep -qE 'Mixin apply failed|InvalidInjectionException|InvalidMixinException|Exception in server tick loop|Encountered an unexpected exception|BUILD FAILED' server.log; then echo "Server failed"; break; fi
+            sleep 2
+          done
+          pkill -f java || true
+          ! grep -qE 'Mixin apply failed|InvalidInjectionException|InvalidMixinException|Exception in server tick loop|Encountered an unexpected exception' server.log && grep -q 'Done (' server.log
+
+      - name: Upload jar
+        if: always() && steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: circumnavigate-${{ github.sha }}
@@ -41,13 +58,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OUTCOME: ${{ steps.build.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
         run: |
           {
-            echo "**Build ${OUTCOME}** - [run ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+            echo "**Build ${OUTCOME}**, **server smoke test ${SMOKE:-skipped}** - [run ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
             if [ -d build/libs ]; then echo; echo "Jars:"; ls build/libs | sed 's/^/- /'; fi
             echo; echo '<details><summary>Log</summary>'; echo; echo '```'
             grep -E "error:|warning: \[|FAILED|BUILD|Exception|What went wrong" build.log | tail -n 60 || true
             echo '---'; tail -n 40 build.log || true
             echo '```'; echo '</details>'
+            if [ -f server.log ]; then
+              echo; echo '<details><summary>Server log</summary>'; echo; echo '```'
+              grep -nE "Mixin|mixin|ERROR|Exception|Caused by|circumnavigate|Done \(" server.log | grep -v "Loaded configuration" | head -n 80 || true
+              echo '---'; tail -n 30 server.log || true
+              echo '```'; echo '</details>'
+            fi
           } > report.md
           gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -F body=@report.md > /dev/null
