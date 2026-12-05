@@ -66,7 +66,7 @@ jobs:
             for f in server.log server-wrapped.log; do
               if [ -f "$f" ]; then
                 echo; echo "<details><summary>$f</summary>"; echo; echo '```'
-                grep -nE "Mixin|mixin|ERROR|Exception|Caused by|at com.fexl|at net.minecraft|Done \(|far chunk|CN-" "$f" | grep -v "Loaded configuration" | head -n 80 || true
+                grep -nE "Mixin|mixin|ERROR|Exception|Caused by|at (knot//)?(com\.fexl|net\.minecraft)|Done \(|far chunk|CN-" "$f" | grep -v "Loaded configuration" | head -n 80 || true
                 echo '---'; tail -n 25 "$f" || true
                 echo '```'; echo '</details>'
               fi
