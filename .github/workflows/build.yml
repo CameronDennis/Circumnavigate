@@ -32,13 +32,27 @@ jobs:
       - name: Server smoke test (plain world)
         id: smoke
         if: success()
-        run: .github/scripts/smoke-server.sh server.log
+        run: .github/scripts/smoke-server.sh server.log 480
 
-      # Same, on a 32x32 chunk wrapped world whose seam passes through spawn, with every experimental group on.
-      - name: Server smoke test (wrapped world, experimental on)
+      # Same, on a 32x32 chunk wrapped world whose seam passes through spawn: plain 0.7 behaviour, then with the
+      # experimental groups (with and without the neighbour swap, to isolate problems).
+      - name: Server smoke test (wrapped world)
         id: smoke_wrapped
         if: success()
-        run: .github/scripts/smoke-server.sh server-wrapped.log -Dcircumnavigate.dev.width=32 -Dcircumnavigate.dev.offset=16 -Dcircumnavigate.dev.preset=TESTING
+        run: |
+          wrap="-Dcircumnavigate.dev.width=32 -Dcircumnavigate.dev.offset=16"
+          fail=0
+          for v in off testing-no-neighbors testing; do
+            case $v in
+              off) opts="$wrap -Dcircumnavigate.dev.preset=OFF";;
+              testing-no-neighbors) opts="$wrap -Dcircumnavigate.dev.preset=TESTING -Dcircumnavigate.dev.without=neighbors";;
+              testing) opts="$wrap -Dcircumnavigate.dev.preset=TESTING";;
+            esac
+            r=$(.github/scripts/smoke-server.sh "server-wrapped-$v.log" 150 $opts | tail -1)
+            echo "$v: $r" | tee -a wrapped-summary.txt
+            [ "$r" = ok ] || fail=1
+          done
+          exit $fail
 
       - name: Upload jar
         if: always() && steps.build.outcome == 'success'
@@ -57,19 +71,27 @@ jobs:
           SMOKE_WRAPPED: ${{ steps.smoke_wrapped.outcome }}
         run: |
           {
-            echo "**Build ${OUTCOME}**, **server smoke ${SMOKE:-skipped}**, **wrapped server smoke ${SMOKE_WRAPPED:-skipped}** - [run ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+            echo "**Build ${OUTCOME}**, **server smoke ${SMOKE:-skipped}**, **wrapped server smoke ${SMOKE_WRAPPED:-skipped}** ($(tr '\n' ' ' < wrapped-summary.txt 2>/dev/null)) - [run ${GITHUB_RUN_ID}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
             if [ -d build/libs ]; then echo; echo "Jars:"; ls build/libs | sed 's/^/- /'; fi
             echo; echo '<details><summary>Log</summary>'; echo; echo '```'
             grep -E "error:|warning: \[|FAILED|BUILD|Exception|What went wrong" build.log | tail -n 60 || true
             echo '---'; tail -n 40 build.log || true
             echo '```'; echo '</details>'
-            for f in server.log server-wrapped.log; do
+            for f in server.log server-wrapped-off.log server-wrapped-testing-no-neighbors.log server-wrapped-testing.log; do
               if [ -f "$f" ]; then
                 echo; echo "<details><summary>$f</summary>"; echo; echo '```'
-                grep -nE "Mixin|mixin|ERROR|Exception|Caused by|at (knot//)?(com\.fexl|net\.minecraft)|Done \(|far chunk|CN-" "$f" | grep -v "Loaded configuration" | head -n 80 || true
-                echo '---'; tail -n 25 "$f" || true
+                grep -nE "Mixin|mixin|ERROR|Exception|Caused by|at (knot//)?(com\.fexl|net\.minecraft)|Done \(|far chunk|CN-" "$f" | grep -v "Loaded configuration\|FabricLoader\|mixinextras" | head -n 40 || true
+                echo '---'; tail -n 12 "$f" || true
+                echo '```'; echo '</details>'
+              fi
+              if [ -f "$f.threads" ]; then
+                echo; echo "<details><summary>$f threads</summary>"; echo; echo '```'
+                # Server thread and worker/IO threads, first frames of each
+                awk '/^"/{show=($0 ~ /Server thread|Worker-Main|worldgen|IO-Worker|Light|ForkJoin/); n=0} show && n<28 {print; n++}' "$f.threads" | head -n 260
                 echo '```'; echo '</details>'
               fi
             done
           } > report.md
+          # Commit comments are limited to 65536 characters
+          if [ "$(wc -c < report.md)" -gt 64000 ]; then head -c 63000 report.md > r.md; printf '\n```\n(report truncated)\n' >> r.md; mv r.md report.md; fi
           gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/comments" -F body=@report.md > /dev/null
