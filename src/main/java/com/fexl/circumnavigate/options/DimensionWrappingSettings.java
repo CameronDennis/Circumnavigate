@@ -4,11 +4,12 @@
 
 package com.fexl.circumnavigate.options;
 
+import com.fexl.circumnavigate.options.experimental.ExperimentalSettings;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
-public record DimensionWrappingSettings(int xChunkBoundMin, int xChunkBoundMax, int zChunkBoundMin, int zChunkBoundMax, Axis shiftAxis, int shiftAmount, boolean useWrappedWorldGen) {
+public record DimensionWrappingSettings(int xChunkBoundMin, int xChunkBoundMax, int zChunkBoundMin, int zChunkBoundMax, Axis shiftAxis, int shiftAmount, boolean useWrappedWorldGen, ExperimentalSettings experimental) {
 	public static final Codec<DimensionWrappingSettings> CODEC = RecordCodecBuilder.create(
 		instance -> instance.group(
 				Codec.INT.fieldOf("XChunkBoundMin").forGetter(DimensionWrappingSettings::xChunkBoundMin),
@@ -17,10 +18,19 @@ public record DimensionWrappingSettings(int xChunkBoundMin, int xChunkBoundMax, 
 				Codec.INT.fieldOf("ZChunkBoundMax").forGetter(DimensionWrappingSettings::zChunkBoundMax),
 				Axis.CODEC.fieldOf("ShiftAxis").forGetter(DimensionWrappingSettings::shiftAxis),
 				Codec.INT.fieldOf("ShiftAmount").forGetter(DimensionWrappingSettings::shiftAmount),
-				Codec.BOOL.fieldOf("UseWrappedWorldGen").forGetter(DimensionWrappingSettings::useWrappedWorldGen)
+				Codec.BOOL.fieldOf("UseWrappedWorldGen").forGetter(DimensionWrappingSettings::useWrappedWorldGen),
+				ExperimentalSettings.CODEC.optionalFieldOf("Experimental", ExperimentalSettings.DEFAULT).forGetter(DimensionWrappingSettings::experimental)
 			)
 			.apply(instance, instance.stable(DimensionWrappingSettings::new))
 	);
+
+	public DimensionWrappingSettings(int xChunkBoundMin, int xChunkBoundMax, int zChunkBoundMin, int zChunkBoundMax, Axis shiftAxis, int shiftAmount, boolean useWrappedWorldGen) {
+		this(xChunkBoundMin, xChunkBoundMax, zChunkBoundMin, zChunkBoundMax, shiftAxis, shiftAmount, useWrappedWorldGen, ExperimentalSettings.DEFAULT);
+	}
+
+	public DimensionWrappingSettings withExperimental(ExperimentalSettings experimental) {
+		return new DimensionWrappingSettings(xChunkBoundMin, xChunkBoundMax, zChunkBoundMin, zChunkBoundMax, shiftAxis, shiftAmount, useWrappedWorldGen, experimental);
+	}
 
 	public DimensionWrappingSettings(int bounds) {
 		this(-Math.abs(bounds), Math.abs(bounds), -Math.abs(bounds), Math.abs(bounds), Axis.X, 0, false);
