@@ -7,6 +7,7 @@ package com.fexl.circumnavigate.mixin.experimental.stitching;
 import com.fexl.circumnavigate.core.DimensionTransformer;
 import com.fexl.circumnavigate.experimental.stitching.SeamStitching;
 import com.fexl.circumnavigate.experimental.stitching.StitchingTickAccess;
+import com.fexl.circumnavigate.injected.DimensionTransformerInjector;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.ticks.ScheduledTick;
 import net.minecraft.world.ticks.WorldGenTickAccess;
@@ -31,8 +32,9 @@ public class WorldGenTickAccessStitchingMixin<T> implements StitchingTickAccess 
 
 	@ModifyVariable(method = "schedule", at = @At("HEAD"), argsOnly = true)
 	private ScheduledTick<T> circumnavigate$wrapTick(ScheduledTick<T> tick) {
-		if(this.circumnavigate$region == null) return tick;
-		DimensionTransformer transformer = this.circumnavigate$region.getTransformer();
+		// Not through BlockGetter: Loom's injected interfaces don't exist at runtime, only our mixin on WorldGenRegion does.
+		if(!(this.circumnavigate$region instanceof DimensionTransformerInjector injector)) return tick;
+		DimensionTransformer transformer = injector.getTransformer();
 		if(!SeamStitching.neighbors(transformer) || !transformer.Block.isOver(tick.pos())) return tick;
 		return new ScheduledTick<>(tick.type(), transformer.Block.wrap(tick.pos()), tick.triggerTick(), tick.priority(), tick.subTickOrder());
 	}
